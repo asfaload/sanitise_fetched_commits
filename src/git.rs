@@ -85,27 +85,29 @@ impl GitRepo {
 
     /// Get the tree diff for a commit against its first parent.
     pub fn diff_tree(&self, commit_oid: &str) -> Result<Vec<TreeChange>> {
-        // Try to resolve first parent; if it fails, this is a root commit
-        let first_parent = self.run(&["rev-parse", &format!("{}^1", commit_oid)]);
+        // Let git resolve ^1 inline — avoids a separate rev-parse spawn
+        let parent_ref = format!("{}^1", commit_oid);
+        let output = self.run(&[
+            "diff-tree",
+            "-r",
+            "-M",
+            "--no-commit-id",
+            &parent_ref,
+            commit_oid,
+        ]);
 
-        let output = match first_parent {
-            Ok(parent) => self.run(&[
-                "diff-tree",
-                "-r",
-                "-M",
-                "--no-commit-id",
-                &parent,
-                commit_oid,
-            ])?,
+        let raw = match output {
+            Ok(text) => text,
             Err(_) => {
+                // No parent exists — root commit
                 self.run(&["diff-tree", "-r", "--root", "--no-commit-id", commit_oid])?
             }
         };
 
-        if output.is_empty() {
+        if raw.is_empty() {
             return Ok(vec![]);
         }
-        parse_diff_tree_output(&output)
+        parse_diff_tree_output(&raw)
     }
 
     /// Read a blob object's raw content.
