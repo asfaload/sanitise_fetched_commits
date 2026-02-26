@@ -25,6 +25,13 @@ pub enum TreeChangeKind {
     Rename,
 }
 
+/// Metadata for a commit returned by list_commits.
+pub struct CommitInfo {
+    pub oid: String,
+    pub parent_oid: Option<String>,
+    pub subject: String,
+}
+
 impl GitRepo {
     /// Open a git repository at the given path.
     pub fn open(path: &str) -> Result<Self> {
@@ -73,41 +80,36 @@ impl GitRepo {
     }
 
     /// List commits from `from` (exclusive) to `to` (inclusive), first-parent only.
-    /// Returns commit OIDs in reverse chronological order (newest first).
-    pub fn list_commits(&self, from: &str, to: &str) -> Result<Vec<String>> {
+    /// Returns commit info in reverse chronological order (newest first).
+    /// Each entry includes the OID, first parent OID (None for root commits), and subject.
+    pub fn list_commits(&self, from: &str, to: &str) -> Result<Vec<CommitInfo>> {
         let range = format!("{}..{}", from, to);
-        let output = self.run(&["rev-list", "--first-parent", &range])?;
+        let output = self.run(&[
+            "rev-list", "--first-parent", "--parents", "--format=%s", &range,
+        ])?;
         if output.is_empty() {
             return Ok(vec![]);
         }
-        Ok(output.lines().map(String::from).collect())
+        parse_rev_list_output(&output)
     }
 
-    /// Get the tree diff for a commit against its first parent.
-    pub fn diff_tree(&self, commit_oid: &str) -> Result<Vec<TreeChange>> {
-        // Let git resolve ^1 inline — avoids a separate rev-parse spawn
-        let parent_ref = format!("{}^1", commit_oid);
-        let output = self.run(&[
-            "diff-tree",
-            "-r",
-            "-M",
-            "--no-commit-id",
-            &parent_ref,
-            commit_oid,
-        ]);
-
-        let raw = match output {
-            Ok(text) => text,
-            Err(_) => {
-                // No parent exists — root commit
+    /// Get the tree diff for a commit against its parent.
+    /// When parent_oid is Some, diffs against that parent explicitly.
+    /// When None, treats the commit as a root commit (all files are additions).
+    pub fn diff_tree(&self, commit_oid: &str, parent_oid: Option<&str>) -> Result<Vec<TreeChange>> {
+        let output = match parent_oid {
+            Some(parent) => {
+                self.run(&["diff-tree", "-r", "-M", "--no-commit-id", parent, commit_oid])?
+            }
+            None => {
                 self.run(&["diff-tree", "-r", "--root", "--no-commit-id", commit_oid])?
             }
         };
 
-        if raw.is_empty() {
+        if output.is_empty() {
             return Ok(vec![]);
         }
-        parse_diff_tree_output(&raw)
+        parse_diff_tree_output(&output)
     }
 
     /// Read a blob object's raw content.
@@ -124,11 +126,6 @@ impl GitRepo {
         }
         Ok(output.stdout)
     }
-
-    /// Get the first line of a commit's message.
-    pub fn commit_subject(&self, oid: &str) -> Result<String> {
-        self.run(&["log", "-1", "--format=%s", oid])
-    }
 }
 
 fn is_null_oid(oid: &str) -> bool {
@@ -138,6 +135,41 @@ fn is_null_oid(oid: &str) -> bool {
 /// Check if a git file mode represents a blob (regular file, executable, symlink).
 pub fn is_blob_mode(mode: &str) -> bool {
     matches!(mode, "100644" | "100755" | "120000")
+}
+
+/// Parse output of `git rev-list --parents --format=%s`.
+/// Format is pairs of lines:
+///   commit <oid> [<parent-oid> ...]
+///   <subject>
+fn parse_rev_list_output(output: &str) -> Result<Vec<CommitInfo>> {
+    let mut commits = Vec::new();
+    let mut lines = output.lines();
+
+    while let Some(header) = lines.next() {
+        let header = header
+            .strip_prefix("commit ")
+            .ok_or_else(|| anyhow!("Expected 'commit' header, got: {}", header))?;
+        let mut parts = header.split_whitespace();
+        let oid = parts
+            .next()
+            .ok_or_else(|| anyhow!("Missing OID in rev-list output"))?
+            .to_string();
+        // Only take the first parent; merge commits list all parents but we
+        // use first-parent traversal.
+        let parent_oid = parts.next().map(String::from);
+
+        // Empty subjects produce a blank line that trim_end() may strip if
+        // this is the last commit, so treat a missing line as empty.
+        let subject = lines.next().unwrap_or("").to_string();
+
+        commits.push(CommitInfo {
+            oid,
+            parent_oid,
+            subject,
+        });
+    }
+
+    Ok(commits)
 }
 
 fn parse_diff_tree_output(output: &str) -> Result<Vec<TreeChange>> {

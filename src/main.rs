@@ -111,8 +111,8 @@ fn main() -> Result<()> {
     // stop_id is the older base (e.g. HEAD before fetch).
     let commits = repo.list_commits(&stop_id, &start_id)?;
 
-    for commit_oid in &commits {
-        let report = validate_commit(&repo, commit_oid, &mut rules, &opts)?;
+    for info in &commits {
+        let report = validate_commit(&repo, info, &mut rules, &opts)?;
         if !report.passed {
             all_passed = false;
         }
@@ -195,15 +195,14 @@ mod output {
 
 fn validate_commit(
     repo: &GitRepo,
-    commit_oid: &str,
+    info: &git::CommitInfo,
     rules: &mut [Box<dyn rule::Rule>],
     opts: &RunOptions,
 ) -> Result<output::CommitReport> {
-    let first_line = repo.commit_subject(commit_oid)?;
-    let short_hash = &commit_oid[..8.min(commit_oid.len())];
+    let short_hash = &info.oid[..8.min(info.oid.len())];
 
     if matches!(opts.format, OutputFormat::Plain) {
-        println!("Checking commit: {} {}", short_hash, first_line);
+        println!("Checking commit: {} {}", short_hash, info.subject);
     }
 
     for rule in rules.iter_mut() {
@@ -213,7 +212,7 @@ fn validate_commit(
     let mut results: Vec<output::ResultEntry> = Vec::new();
     let mut violation_count: usize = 0;
 
-    let changes = repo.diff_tree(commit_oid)?;
+    let changes = repo.diff_tree(&info.oid, info.parent_oid.as_deref())?;
 
     for change in &changes {
         let is_blob =
@@ -292,7 +291,7 @@ fn validate_commit(
 
     Ok(output::CommitReport {
         hash: short_hash.to_string(),
-        message: first_line,
+        message: info.subject.clone(),
         passed: violation_count == 0,
         violation_count,
         results,
