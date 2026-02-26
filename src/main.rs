@@ -110,9 +110,10 @@ fn main() -> Result<()> {
     // start_id is the newer tip (e.g. remote tracking branch after fetch),
     // stop_id is the older base (e.g. HEAD before fetch).
     let commits = repo.list_commits(&stop_id, &start_id)?;
+    let mut blob_reader = repo.blob_reader()?;
 
     for info in &commits {
-        let report = validate_commit(&repo, info, &mut rules, &opts)?;
+        let report = validate_commit(&repo, info, &mut blob_reader, &mut rules, &opts)?;
         if !report.passed {
             all_passed = false;
         }
@@ -196,6 +197,7 @@ mod output {
 fn validate_commit(
     repo: &GitRepo,
     info: &git::CommitInfo,
+    blob_reader: &mut git::BlobReader,
     rules: &mut [Box<dyn rule::Rule>],
     opts: &RunOptions,
 ) -> Result<output::CommitReport> {
@@ -219,14 +221,16 @@ fn validate_commit(
             git::is_blob_mode(&change.new_mode) || git::is_blob_mode(&change.old_mode);
 
         let content = if is_blob && !git::oid_is_null(&change.new_oid) {
-            repo.read_blob(&change.new_oid)
+            blob_reader
+                .read(&change.new_oid)
                 .with_context(|| format!("Failed to read new blob for '{}'", change.path))?
         } else {
             vec![]
         };
 
         let previous_content = if is_blob && !git::oid_is_null(&change.old_oid) {
-            repo.read_blob(&change.old_oid)
+            blob_reader
+                .read(&change.old_oid)
                 .with_context(|| format!("Failed to read previous blob for '{}'", change.path))?
         } else {
             vec![]

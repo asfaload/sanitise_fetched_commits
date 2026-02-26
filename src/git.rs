@@ -1,6 +1,7 @@
 use anyhow::{anyhow, Context, Result};
-use std::path::PathBuf;
-use std::process::Command;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
 
 /// A handle to a git repository directory.
 pub struct GitRepo {
@@ -112,19 +113,80 @@ impl GitRepo {
         parse_diff_tree_output(&output)
     }
 
-    /// Read a blob object's raw content.
-    pub fn read_blob(&self, oid: &str) -> Result<Vec<u8>> {
-        let output = Command::new("git")
+    /// Create a BlobReader backed by this repository.
+    pub fn blob_reader(&self) -> Result<BlobReader> {
+        BlobReader::new(&self.path)
+    }
+}
+
+/// A long-lived `git cat-file --batch` process for efficient blob reads.
+/// Reuses a single child process for all blob read operations instead of
+/// spawning a new process per blob.
+pub struct BlobReader {
+    // Field order matters: stdin is dropped first, closing the pipe and
+    // signaling EOF to the child process before it is dropped.
+    stdin: ChildStdin,
+    stdout: BufReader<std::process::ChildStdout>,
+    _child: Child,
+}
+
+impl BlobReader {
+    /// Spawn a `git cat-file --batch` process for the given repository.
+    pub fn new(repo_path: &Path) -> Result<Self> {
+        let mut child = Command::new("git")
             .arg("-C")
-            .arg(&self.path)
-            .args(["cat-file", "-p", oid])
-            .output()
-            .with_context(|| format!("Failed to read blob {}", oid))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(anyhow!("Failed to read blob {}: {}", oid, stderr));
+            .arg(repo_path)
+            .args(["cat-file", "--batch"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .context("Failed to spawn git cat-file --batch")?;
+
+        let stdin = child.stdin.take().expect("stdin was piped");
+        let stdout = BufReader::new(child.stdout.take().expect("stdout was piped"));
+
+        Ok(Self {
+            stdin,
+            stdout,
+            _child: child,
+        })
+    }
+
+    /// Read a blob's raw content by OID.
+    ///
+    /// After any error return, the reader is in an unknown protocol state
+    /// and must not be reused.
+    pub fn read(&mut self, oid: &str) -> Result<Vec<u8>> {
+        writeln!(self.stdin, "{}", oid).context("Failed to write to cat-file stdin")?;
+        self.stdin.flush()?;
+
+        // Read header: "<oid> <type> <size>" or "<oid> missing"
+        let mut header = String::new();
+        self.stdout
+            .read_line(&mut header)
+            .context("Failed to read cat-file header")?;
+        let header = header.trim_end();
+
+        if header.ends_with("missing") {
+            return Err(anyhow!("Object not found: {}", oid));
         }
-        Ok(output.stdout)
+
+        let size: usize = header
+            .rsplit(' ')
+            .next()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| anyhow!("Invalid cat-file header: {}", header))?;
+
+        // Read exactly `size` bytes of content
+        let mut content = vec![0u8; size];
+        self.stdout.read_exact(&mut content)?;
+
+        // Consume the trailing newline
+        let mut lf = [0u8; 1];
+        self.stdout.read_exact(&mut lf)?;
+
+        Ok(content)
     }
 }
 
