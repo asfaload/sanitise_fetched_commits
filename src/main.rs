@@ -43,6 +43,7 @@ fn main() -> Result<()> {
 
     let repo = GitRepo::open(&args.repo).context("Failed to open git repository")?;
 
+    // Beware: walk order is from last commit to earlier commit!
     let (start_id, stop_id) = match (&args.to, &args.from) {
         (None, None) => {
             let branch_name = repo.head_branch()?;
