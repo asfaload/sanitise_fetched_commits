@@ -27,6 +27,9 @@ impl ScriptRule {
             .with_context(|| format!("Failed to read script file: {}", script_path))?;
 
         let mut engine = Engine::new();
+        // Rhai halves its default nesting limits in debug builds; pin the
+        // release values so a script compiles the same way in every build.
+        engine.set_max_expr_depths(64, 32);
         register_helpers(&mut engine);
 
         let ast = engine
