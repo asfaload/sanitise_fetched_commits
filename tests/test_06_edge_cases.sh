@@ -3,16 +3,9 @@ source "$(dirname "$0")/lib/test_helpers.sh"
 
 TEST_DIR=$(setup_test "edge_cases")
 
-# Test 1: Invalid config file
-BAD_CONFIG="${TEST_DIR}/bad_config.json"
-echo '{invalid json}' > "$BAD_CONFIG"
-
-assert_fail "Invalid config fails" run_tool "$BAD_CONFIG" "$TEST_DIR/local"
-
-# Test 2: Missing config file
-assert_fail "Missing config fails" run_tool "${TEST_DIR}/nonexistent.json" "/nonexistent"
-
-# Test 3: Empty local repo with no remote
+# Local repo with no remote, used by the config tests and the no-remote test.
+# The config tests need a real repo: run_tool bails out before starting the
+# tool when the repo path is not a git repository.
 EMPTY_LOCAL="${TEST_DIR}/empty_local"
 mkdir -p "$EMPTY_LOCAL"
 (cd "$EMPTY_LOCAL"
@@ -21,6 +14,20 @@ mkdir -p "$EMPTY_LOCAL"
  git config user.name "Test User"
  git commit --allow-empty -m "Initial commit")
 
+# Test 1: Invalid config file
+BAD_CONFIG="$(dirname "$0")/fixtures/configs/invalid_config.json"
+
+assert_fail "Invalid config fails" run_tool "$BAD_CONFIG" "$EMPTY_LOCAL"
+OUTPUT=$(run_tool "$BAD_CONFIG" "$EMPTY_LOCAL")
+assert_output_contains "Invalid config error" "$OUTPUT" "Failed to parse config file"
+
+# Test 2: Missing config file
+# Calls the binary directly: run_tool refuses a config path that does not exist.
+OUTPUT=$("$TOOL_BIN" "$EMPTY_LOCAL" "${TEST_DIR}/nonexistent.json" 2>&1); EXIT_CODE=$?
+assert_fail "Missing config fails" test "$EXIT_CODE" -eq 0
+assert_output_contains "Missing config error" "$OUTPUT" "Failed to read config file"
+
+# Test 3: Empty local repo with no remote
 echo '{"rules":[]}' > "${TEST_DIR}/empty_config.json"
 
 assert_fail "No remote branch fails" run_tool "${TEST_DIR}/empty_config.json" "$EMPTY_LOCAL"
