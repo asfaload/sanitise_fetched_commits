@@ -2,7 +2,6 @@
   "rules": [
     {
       "name": "bad syntax",
-      "enabled": true,
       "script": "../scripts/bad_syntax.rhai"
     }
   ]

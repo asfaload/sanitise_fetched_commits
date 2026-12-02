@@ -2,22 +2,18 @@
   "rules": [
     {
       "name": "No deletions allowed",
-      "enabled": true,
       "script": "../scripts/content_deletion.rhai"
     },
     {
       "name": "Limit folder depth",
-      "enabled": true,
       "script": "../scripts/depth_limit.rhai"
     },
     {
       "name": "Forbid temporary files",
-      "enabled": true,
       "script": "../scripts/filename_forbid.rhai"
     },
     {
       "name": "Validate JSON and CSV",
-      "enabled": true,
       "script": "../scripts/content_match.rhai"
     }
   ]

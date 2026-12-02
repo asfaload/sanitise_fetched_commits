@@ -73,13 +73,12 @@ Each rule points to a Rhai (`.rhai`) script file:
 ```json
 {
   "name": "Human-readable rule name",
-  "enabled": true,
   "script": "path/to/rule.rhai"
 }
 ```
 
 - **name** — A descriptive name shown in output.
-- **enabled** — Set to `false` to skip the rule without removing it.
+- **enabled** — Optional, defaults to `true`. Set to `false` to skip the rule without removing it.
 - **script** — Path to the `.rhai` script file. Resolved relative to the config file's directory.
 
 Unknown keys are rejected, so a config still using the old `"type"` key fails to load.
@@ -213,22 +212,18 @@ A complete example configuration with multiple script rules:
   "rules": [
     {
           "name": "No deletions allowed",
-      "enabled": true,
       "script": "scripts/content_deletion.rhai"
     },
     {
           "name": "Forbid temporary files",
-      "enabled": true,
       "script": "scripts/filename_forbid.rhai"
     },
     {
           "name": "Validate JSON and CSV",
-      "enabled": true,
       "script": "scripts/content_match.rhai"
     },
     {
           "name": "Require CHANGELOG",
-      "enabled": true,
       "script": "scripts/filename_require.rhai"
     }
   ]

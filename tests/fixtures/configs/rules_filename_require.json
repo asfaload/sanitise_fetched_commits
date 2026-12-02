@@ -2,7 +2,6 @@
   "rules": [
     {
       "name": "Require changelog",
-      "enabled": true,
       "script": "../scripts/filename_require.rhai"
     }
   ]

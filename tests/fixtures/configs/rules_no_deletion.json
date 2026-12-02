@@ -2,7 +2,6 @@
   "rules": [
     {
       "name": "No deletions allowed",
-      "enabled": true,
       "script": "../scripts/content_deletion.rhai"
     }
   ]

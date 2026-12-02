@@ -34,7 +34,7 @@ assert_fail "No remote branch fails" run_tool "${TEST_DIR}/empty_config.json" "$
 
 # Test: Config still using the removed "type" key is rejected
 TYPE_CONFIG="${TEST_DIR}/type_config.json"
-echo '{"rules":[{"type":"script","name":"x","enabled":true,"script":"x.rhai"}]}' > "$TYPE_CONFIG"
+echo '{"rules":[{"type":"script","name":"x","script":"x.rhai"}]}' > "$TYPE_CONFIG"
 
 assert_fail "Config with type key fails" run_tool "$TYPE_CONFIG" "$EMPTY_LOCAL"
 OUTPUT=$(run_tool "$TYPE_CONFIG" "$EMPTY_LOCAL")

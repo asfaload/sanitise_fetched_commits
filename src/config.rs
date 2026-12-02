@@ -18,8 +18,14 @@ pub struct Config {
 #[serde(deny_unknown_fields)]
 pub struct RuleConfig {
     pub name: String,
+    /// Rules are enabled unless explicitly set to `false`.
+    #[serde(default = "enabled_by_default")]
     pub enabled: bool,
     pub script: String,
+}
+
+fn enabled_by_default() -> bool {
+    true
 }
 
 #[derive(Debug)]
