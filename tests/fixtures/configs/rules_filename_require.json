@@ -2,7 +2,8 @@
   "rules": [
     {
       "name": "Require changelog",
-      "script": "../scripts/filename_require.rhai"
+      "script": "../scripts/filename_require.rhai",
+      "params": {"patterns": ["**/CHANGELOG.md"]}
     }
   ]
 }

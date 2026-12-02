@@ -2,7 +2,8 @@
   "rules": [
     {
       "name": "No line deletions in protected files",
-      "script": "../scripts/line_deletion.rhai"
+      "script": "../scripts/line_deletion.rhai",
+      "params": {"patterns": ["**/*.protected", "**/protected/**"]}
     }
   ]
 }

@@ -2,7 +2,8 @@
   "rules": [
     {
       "name": "Limit folder depth",
-      "script": "../scripts/depth_limit.rhai"
+      "script": "../scripts/depth_limit.rhai",
+      "params": {"folders": ["my-dir", "test-dir"], "max_depth": 3}
     }
   ]
 }

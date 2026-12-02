@@ -6,11 +6,13 @@
     },
     {
       "name": "Limit folder depth",
-      "script": "../scripts/depth_limit.rhai"
+      "script": "../scripts/depth_limit.rhai",
+      "params": {"folders": ["my-dir", "test-dir"], "max_depth": 3}
     },
     {
       "name": "Forbid temporary files",
-      "script": "../scripts/filename_forbid.rhai"
+      "script": "../scripts/filename_forbid.rhai",
+      "params": {"patterns": ["**/*.tmp", "**/tmp/**", "**/temp/**"]}
     },
     {
       "name": "Validate JSON and CSV",

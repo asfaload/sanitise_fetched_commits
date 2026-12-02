@@ -3,7 +3,8 @@
     {
       "name": "Forbid temporary files",
       "enabled": false,
-      "script": "../scripts/filename_forbid.rhai"
+      "script": "../scripts/filename_forbid.rhai",
+      "params": {"patterns": ["**/*.tmp", "**/tmp/**", "**/temp/**"]}
     }
   ]
 }

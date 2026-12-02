@@ -1,5 +1,12 @@
+// Forbids deleting lines from, or deleting, files matching params().patterns.
 fn check_change(ctx) {
-    if !glob_match("**/*.protected", ctx.path) && !glob_match("**/protected/**", ctx.path) {
+    let is_protected = false;
+    for pattern in params().patterns {
+        if glob_match(pattern, ctx.path) {
+            is_protected = true;
+        }
+    }
+    if !is_protected {
         return;
     }
     if ctx.kind == "deletion" {
