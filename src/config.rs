@@ -22,6 +22,9 @@ pub struct RuleConfig {
     #[serde(default = "enabled_by_default")]
     pub enabled: bool,
     pub script: String,
+    /// Values handed to the script, readable there via `params()`.
+    #[serde(default)]
+    pub params: serde_json::Map<String, serde_json::Value>,
 }
 
 fn enabled_by_default() -> bool {
@@ -119,6 +122,10 @@ impl RuleConfig {
         }
         let script_path = std::path::Path::new(config_dir).join(&self.script);
         let script_path_str = script_path.to_string_lossy().to_string();
-        Ok(Some(Box::new(ScriptRule::new(self.name, &script_path_str)?)))
+        Ok(Some(Box::new(ScriptRule::new(
+            self.name,
+            &script_path_str,
+            self.params,
+        )?)))
     }
 }

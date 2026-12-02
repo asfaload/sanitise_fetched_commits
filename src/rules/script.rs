@@ -22,7 +22,11 @@ impl std::fmt::Debug for ScriptRule {
 }
 
 impl ScriptRule {
-    pub fn new(name: String, script_path: &str) -> Result<Self> {
+    pub fn new(
+        name: String,
+        script_path: &str,
+        params: serde_json::Map<String, serde_json::Value>,
+    ) -> Result<Self> {
         let script_content = std::fs::read_to_string(script_path)
             .with_context(|| format!("Failed to read script file: {}", script_path))?;
 
@@ -31,6 +35,10 @@ impl ScriptRule {
         // release values so a script compiles the same way in every build.
         engine.set_max_expr_depths(64, 32);
         register_helpers(&mut engine);
+
+        // Each rule has its own engine, so params() returns this rule's params.
+        let params = json_object_to_map(params);
+        engine.register_fn("params", move || params.clone());
 
         let ast = engine
             .compile(&script_content)
@@ -116,6 +124,31 @@ fn register_helpers(engine: &mut Engine) {
     engine.register_fn("validate_toml", |text: String| -> bool {
         text.parse::<toml::Value>().is_ok()
     });
+}
+
+/// Convert a JSON object from the config into a Rhai map.
+fn json_object_to_map(object: serde_json::Map<String, serde_json::Value>) -> Map {
+    object
+        .into_iter()
+        .map(|(key, value)| (key.into(), json_to_dynamic(value)))
+        .collect()
+}
+
+fn json_to_dynamic(value: serde_json::Value) -> Dynamic {
+    use serde_json::Value;
+    match value {
+        Value::Null => Dynamic::UNIT,
+        Value::Bool(b) => Dynamic::from(b),
+        Value::Number(n) => match n.as_i64() {
+            Some(i) => Dynamic::from(i),
+            None => Dynamic::from(n.as_f64().unwrap_or(f64::NAN)),
+        },
+        Value::String(s) => Dynamic::from(s),
+        Value::Array(items) => {
+            Dynamic::from(items.into_iter().map(json_to_dynamic).collect::<rhai::Array>())
+        }
+        Value::Object(object) => Dynamic::from(json_object_to_map(object)),
+    }
 }
 
 /// Map a Rhai Dynamic return value to an optional CheckResult.

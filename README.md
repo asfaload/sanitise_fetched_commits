@@ -80,6 +80,7 @@ Each rule points to a Rhai (`.rhai`) script file:
 - **name** — A descriptive name shown in output.
 - **enabled** — Optional, defaults to `true`. Set to `false` to skip the rule without removing it.
 - **script** — Path to the `.rhai` script file. Resolved relative to the config file's directory.
+- **params** — Optional JSON object of settings for the script, read there with `params()` (see [Rule Parameters](#rule-parameters)). Defaults to `{}`.
 
 Unknown keys are rejected, so a config still using the old `"type"` key fails to load.
 
@@ -127,6 +128,43 @@ fn finalize() {
 }
 ```
 
+#### Rule Parameters
+
+A rule's `params` object from the config is returned by `params()`, in both `check_change` and `finalize`. JSON values map to Rhai values: objects become maps, arrays become arrays, integers stay integers, and `null` becomes `()`. A key that is not set reads as `()`, so use `??` to give it a default.
+
+This lets one script back several rules with different settings:
+
+```json
+{
+  "rules": [
+    {
+      "name": "Limit my-dir depth",
+      "script": "scripts/depth_limit.rhai",
+      "params": { "folders": ["my-dir"], "max_depth": 3 }
+    },
+    {
+      "name": "Limit vendor depth",
+      "script": "scripts/depth_limit.rhai",
+      "params": { "folders": ["vendor"], "max_depth": 2 }
+    }
+  ]
+}
+```
+
+```rhai
+fn check_change(ctx) {
+    let p = params();
+    let max_depth = p.max_depth ?? 3;
+    let parts = ctx.path.split("/");
+    // The last part is the file name, so only folders are checked.
+    for i in range(0, parts.len() - 1) {
+        if parts[i] in p.folders && i + 1 > max_depth {
+            return violation("Folder '" + parts[i] + "' too deep: " + ctx.path);
+        }
+    }
+}
+```
+
 #### Helper Functions
 
 These functions are available inside Rhai scripts:
@@ -136,6 +174,7 @@ These functions are available inside Rhai scripts:
 | `violation(msg)` | Return a violation result |
 | `pass(msg)` | Return a pass result |
 | `warning(msg)` | Return a warning result |
+| `params()` | The rule's `params` object from the config, as a map |
 | `glob_match(pattern, path)` | Test if `path` matches a glob `pattern` |
 | `validate_json(text)` | Returns `true` if `text` is valid JSON |
 | `validate_csv(text)` | Returns `true` if `text` is valid CSV |

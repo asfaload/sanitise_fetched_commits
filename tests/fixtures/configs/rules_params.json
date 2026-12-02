@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {
+      "name": "Forbid logs",
+      "script": "../scripts/forbid_by_params.rhai",
+      "params": { "label": "no logs", "forbidden": ["**/*.log"] }
+    },
+    {
+      "name": "Forbid backups",
+      "script": "../scripts/forbid_by_params.rhai",
+      "params": { "label": "no backups", "forbidden": ["**/*.bak"], "note": "backups checked" }
+    },
+    {
+      "name": "No params",
+      "script": "../scripts/forbid_by_params.rhai"
+    }
+  ]
+}
