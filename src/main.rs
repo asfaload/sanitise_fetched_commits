@@ -108,6 +108,7 @@ fn main() -> Result<()> {
     let mut commit_reports: Vec<output::CommitReport> = Vec::new();
 
     // Walk commits from stop_id (exclusive) to start_id (inclusive), first-parent only.
+    // Merge commits on that path are rejected, so side branches never need walking.
     // start_id is the newer tip (e.g. remote tracking branch after fetch),
     // stop_id is the older base (e.g. HEAD before fetch).
     let commits = repo.list_commits(&stop_id, &start_id)?;
@@ -195,6 +196,30 @@ mod output {
     }
 }
 
+/// Merge commits are not allowed: report a violation without running the rules.
+fn reject_merge_commit(
+    info: &git::CommitInfo,
+    short_hash: &str,
+    opts: &RunOptions,
+) -> output::CommitReport {
+    let rule_name = "merge-commit";
+    let cr = rule::CheckResult::Violation("Merge commits are not allowed".to_string());
+    if matches!(opts.format, OutputFormat::Plain) {
+        cr.print(rule_name, opts);
+    }
+    output::CommitReport {
+        hash: short_hash.to_string(),
+        message: info.subject.clone(),
+        passed: false,
+        violation_count: 1,
+        results: vec![output::ResultEntry {
+            rule: rule_name.to_string(),
+            status: cr.status_str().to_string(),
+            message: cr.message().to_string(),
+        }],
+    }
+}
+
 fn validate_commit(
     repo: &GitRepo,
     info: &git::CommitInfo,
@@ -206,6 +231,10 @@ fn validate_commit(
 
     if matches!(opts.format, OutputFormat::Plain) {
         println!("Checking commit: {} {}", short_hash, info.subject);
+    }
+
+    if info.is_merge {
+        return Ok(reject_merge_commit(info, short_hash, opts));
     }
 
     for rule in rules.iter_mut() {

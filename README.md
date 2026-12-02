@@ -250,7 +250,7 @@ A complete example configuration with multiple script rules:
 
 ## Commit Walking Behavior
 
-The tool walks commits using **first-parent-only traversal**. For merge commits, only the mainline (first parent) is followed — side-branch commits introduced by the merge are not individually validated.
+The tool walks commits using **first-parent-only traversal** and **rejects merge commits**: any merge commit in the checked range is reported as a violation of the built-in `merge-commit` rule, and the configured rules are not run on it. Side-branch commits brought in by a merge are not walked.
 
 ### Default Range
 

@@ -30,6 +30,8 @@ pub enum TreeChangeKind {
 pub struct CommitInfo {
     pub oid: String,
     pub parent_oid: Option<String>,
+    /// True when the commit has more than one parent.
+    pub is_merge: bool,
     pub subject: String,
 }
 
@@ -82,7 +84,8 @@ impl GitRepo {
 
     /// List commits from `from` (exclusive) to `to` (inclusive), first-parent only.
     /// Returns commit info in reverse chronological order (newest first).
-    /// Each entry includes the OID, first parent OID (None for root commits), and subject.
+    /// Each entry includes the OID, first parent OID (None for root commits), whether it
+    /// is a merge, and subject.
     pub fn list_commits(&self, from: &str, to: &str) -> Result<Vec<CommitInfo>> {
         let range = format!("{}..{}", from, to);
         let output = self.run(&[
@@ -216,9 +219,10 @@ fn parse_rev_list_output(output: &str) -> Result<Vec<CommitInfo>> {
             .next()
             .ok_or_else(|| anyhow!("Missing OID in rev-list output"))?
             .to_string();
-        // Only take the first parent; merge commits list all parents but we
-        // use first-parent traversal.
+        // Diffs are taken against the first parent; any further parent
+        // marks the commit as a merge.
         let parent_oid = parts.next().map(String::from);
+        let is_merge = parts.next().is_some();
 
         // Empty subjects produce a blank line that trim_end() may strip if
         // this is the last commit, so treat a missing line as empty.
@@ -227,6 +231,7 @@ fn parse_rev_list_output(output: &str) -> Result<Vec<CommitInfo>> {
         commits.push(CommitInfo {
             oid,
             parent_oid,
+            is_merge,
             subject,
         });
     }
