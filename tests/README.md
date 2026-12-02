@@ -151,19 +151,28 @@ CONFIG="${TEST_DIR}/config.json"
 
 ## Adding Fixture Configs
 
-To add a new validation rules fixture:
+To add a new validation rules fixture, put the rule script in
+`tests/fixtures/scripts/` and point a config in `tests/fixtures/configs/` at it:
 
 ```bash
 cat > tests/fixtures/configs/my_rules.json <<'EOF'
 {
   "rules": [
     {
-      "type": "rule_type",
       "name": "Rule Name",
-      "enabled": true,
-      ...
+      "script": "../scripts/my_rule.rhai",
+      "params": { "patterns": ["**/*.tmp"] }
     }
   ]
 }
 EOF
 ```
+
+- **script** is resolved relative to the config file, hence `../scripts/`.
+- **params** is optional; the script reads it with `params()`. Reuse an
+  existing script with different `params` rather than copying it.
+- **enabled** is optional and defaults to `true`; set `"enabled": false` to
+  test a disabled rule.
+- Unknown keys (such as the old `"type"`) are rejected.
+
+See the top-level README for the full script API.
