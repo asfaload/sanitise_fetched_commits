@@ -247,8 +247,7 @@ fn validate_commit(
     let changes = repo.diff_tree(&info.oid, info.parent_oid.as_deref())?;
 
     for change in &changes {
-        let is_blob =
-            git::is_blob_mode(&change.new_mode) || git::is_blob_mode(&change.old_mode);
+        let is_blob = git::is_blob_mode(&change.new_mode) || git::is_blob_mode(&change.old_mode);
 
         let content = if is_blob && !git::oid_is_null(&change.new_oid) {
             blob_reader

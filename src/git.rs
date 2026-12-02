@@ -102,12 +102,15 @@ impl GitRepo {
     /// When None, treats the commit as a root commit (all files are additions).
     pub fn diff_tree(&self, commit_oid: &str, parent_oid: Option<&str>) -> Result<Vec<TreeChange>> {
         let output = match parent_oid {
-            Some(parent) => {
-                self.run(&["diff-tree", "-r", "-M", "--no-commit-id", parent, commit_oid])?
-            }
-            None => {
-                self.run(&["diff-tree", "-r", "--root", "--no-commit-id", commit_oid])?
-            }
+            Some(parent) => self.run(&[
+                "diff-tree",
+                "-r",
+                "-M",
+                "--no-commit-id",
+                parent,
+                commit_oid,
+            ])?,
+            None => self.run(&["diff-tree", "-r", "--root", "--no-commit-id", commit_oid])?,
         };
 
         if output.is_empty() {
