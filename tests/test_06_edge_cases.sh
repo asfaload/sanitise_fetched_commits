@@ -41,21 +41,19 @@ OUTPUT=$(run_tool "$TYPE_CONFIG" "$EMPTY_LOCAL")
 assert_output_contains "Type key error names the field" "$OUTPUT" 'unknown field `type`'
 
 # Test 4: Detached HEAD state
+# Use the fixture in place: its script path is relative to the fixture directory.
 REMOTE="${TEST_DIR}/edge_remote"
 LOCAL="${TEST_DIR}/edge_local"
-CONFIG="${TEST_DIR}/edge_config.json"
-
-cp "$(dirname "$0")/fixtures/configs/rules_no_deletion.json" "$CONFIG"
+CONFIG="$(dirname "$0")/fixtures/configs/rules_no_deletion.json"
 
 create_remote "$REMOTE"
+add_commit_on_remote "$REMOTE" "file.txt" "content" "Add file"
 create_local "$REMOTE" "$LOCAL"
 
-add_commit "$LOCAL" "file.txt" "content" "Add file"
-
-(cd "$LOCAL"
- git push -u origin $(git branch --show-current) 2>/dev/null || git push
- git checkout HEAD --detach)
+(cd "$LOCAL" && git checkout HEAD --detach)
 
 assert_fail "Detached HEAD fails" run_tool "$CONFIG" "$LOCAL"
+OUTPUT=$(run_tool "$CONFIG" "$LOCAL")
+assert_output_contains "Detached HEAD error" "$OUTPUT" "HEAD is detached"
 
 print_summary
