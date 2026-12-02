@@ -25,6 +25,14 @@ echo '{"rules":[]}' > "${TEST_DIR}/empty_config.json"
 
 assert_fail "No remote branch fails" run_tool "${TEST_DIR}/empty_config.json" "$EMPTY_LOCAL"
 
+# Test: Config still using the removed "type" key is rejected
+TYPE_CONFIG="${TEST_DIR}/type_config.json"
+echo '{"rules":[{"type":"script","name":"x","enabled":true,"script":"x.rhai"}]}' > "$TYPE_CONFIG"
+
+assert_fail "Config with type key fails" run_tool "$TYPE_CONFIG" "$EMPTY_LOCAL"
+OUTPUT=$(run_tool "$TYPE_CONFIG" "$EMPTY_LOCAL")
+assert_output_contains "Type key error names the field" "$OUTPUT" 'unknown field `type`'
+
 # Test 4: Detached HEAD state
 REMOTE="${TEST_DIR}/edge_remote"
 LOCAL="${TEST_DIR}/edge_local"

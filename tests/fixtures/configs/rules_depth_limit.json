@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "type": "script",
       "name": "Limit folder depth",
       "enabled": true,
       "script": "../scripts/depth_limit.rhai"

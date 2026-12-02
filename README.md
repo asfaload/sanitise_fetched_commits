@@ -68,21 +68,21 @@ The tool requires a `validation_rules.json` configuration file in the current di
 
 ### Rule Format
 
-All rules use the `"script"` type and point to a Rhai (`.rhai`) script file:
+Each rule points to a Rhai (`.rhai`) script file:
 
 ```json
 {
-  "type": "script",
   "name": "Human-readable rule name",
   "enabled": true,
   "script": "path/to/rule.rhai"
 }
 ```
 
-- **type** — Always `"script"`.
 - **name** — A descriptive name shown in output.
 - **enabled** — Set to `false` to skip the rule without removing it.
 - **script** — Path to the `.rhai` script file. Resolved relative to the config file's directory.
+
+Unknown keys are rejected, so a config still using the old `"type"` key fails to load.
 
 ### Writing a Rule Script
 
@@ -212,26 +212,22 @@ A complete example configuration with multiple script rules:
 {
   "rules": [
     {
-      "type": "script",
-      "name": "No deletions allowed",
+          "name": "No deletions allowed",
       "enabled": true,
       "script": "scripts/content_deletion.rhai"
     },
     {
-      "type": "script",
-      "name": "Forbid temporary files",
+          "name": "Forbid temporary files",
       "enabled": true,
       "script": "scripts/filename_forbid.rhai"
     },
     {
-      "type": "script",
-      "name": "Validate JSON and CSV",
+          "name": "Validate JSON and CSV",
       "enabled": true,
       "script": "scripts/content_match.rhai"
     },
     {
-      "type": "script",
-      "name": "Require CHANGELOG",
+          "name": "Require CHANGELOG",
       "enabled": true,
       "script": "scripts/filename_require.rhai"
     }

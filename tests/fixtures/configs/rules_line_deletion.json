@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "type": "script",
       "name": "No line deletions in protected files",
       "enabled": true,
       "script": "../scripts/line_deletion.rhai"

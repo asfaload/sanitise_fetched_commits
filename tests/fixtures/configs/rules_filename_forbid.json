@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "type": "script",
       "name": "Forbid temporary files",
       "enabled": true,
       "script": "../scripts/filename_forbid.rhai"

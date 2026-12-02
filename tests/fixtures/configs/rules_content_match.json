@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "type": "script",
       "name": "Validate JSON and CSV",
       "enabled": true,
       "script": "../scripts/content_match.rhai"

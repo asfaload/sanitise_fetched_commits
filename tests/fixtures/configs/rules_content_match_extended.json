@@ -1,7 +1,6 @@
 {
   "rules": [
     {
-      "type": "script",
       "name": "Validate structured files",
       "enabled": true,
       "script": "../scripts/content_match_extended.rhai"

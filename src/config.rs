@@ -12,14 +12,14 @@ pub struct Config {
     pub config_dir: String,
 }
 
+/// A rule entry: a Rhai script to run, identified by name.
+/// Unknown keys (such as the old `type`) are rejected rather than ignored.
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum RuleConfig {
-    Script {
-        name: String,
-        enabled: bool,
-        script: String,
-    },
+#[serde(deny_unknown_fields)]
+pub struct RuleConfig {
+    pub name: String,
+    pub enabled: bool,
+    pub script: String,
 }
 
 #[derive(Debug)]
@@ -44,14 +44,6 @@ impl std::fmt::Display for ConfigIssue {
         match &self.rule_name {
             Some(name) => write!(f, "{}: [{}] {}", level, name, self.message),
             None => write!(f, "{}: {}", level, self.message),
-        }
-    }
-}
-
-impl RuleConfig {
-    pub fn name(&self) -> &str {
-        match self {
-            RuleConfig::Script { name, .. } => name,
         }
     }
 }
@@ -89,7 +81,7 @@ impl Config {
         // 2. Duplicate rule names
         let mut name_counts: HashMap<&str, usize> = HashMap::new();
         for rule in &self.rules {
-            *name_counts.entry(rule.name()).or_insert(0) += 1;
+            *name_counts.entry(rule.name.as_str()).or_insert(0) += 1;
         }
         for (name, count) in &name_counts {
             if *count > 1 {
@@ -116,19 +108,11 @@ impl Config {
 
 impl RuleConfig {
     fn compile(self, config_dir: &str) -> Result<Option<Box<dyn Rule>>> {
-        match self {
-            RuleConfig::Script {
-                name,
-                enabled,
-                script,
-            } => {
-                if !enabled {
-                    return Ok(None);
-                }
-                let script_path = std::path::Path::new(config_dir).join(&script);
-                let script_path_str = script_path.to_string_lossy().to_string();
-                Ok(Some(Box::new(ScriptRule::new(name, &script_path_str)?)))
-            }
+        if !self.enabled {
+            return Ok(None);
         }
+        let script_path = std::path::Path::new(config_dir).join(&self.script);
+        let script_path_str = script_path.to_string_lossy().to_string();
+        Ok(Some(Box::new(ScriptRule::new(self.name, &script_path_str)?)))
     }
 }
